@@ -1,0 +1,52 @@
+[
+	{
+		"name": "Control Panel",
+		"url": "https://panel.example.com/",
+		"desc": "Server management dashboard"
+	},
+	{
+		"name": "Gateway",
+		"url": "https://gateway.example.com/",
+		"desc": "Reverse proxy and routing"
+	},
+	{
+		"name": "Monitoring",
+		"url": "https://monitor.example.com/",
+		"desc": "Metrics, dashboards, and alerts"
+	},
+	{
+		"name": "Logs",
+		"url": "https://logs.example.com/",
+		"desc": "Centralized log viewer"
+	},
+	{
+		"name": "Object Storage",
+		"url": "https://storage.example.com/",
+		"desc": "S3-compatible object storage"
+	},
+	{
+		"name": "Media Server",
+		"url": "https://media.example.com/",
+		"desc": "Streaming and library management"
+	},
+	{
+		"name": "Downloader",
+		"url": "http://127.0.0.1:8081/",
+		"desc": "Download client Web UI"
+	},
+	{
+		"name": "CI/CD",
+		"url": "https://ci.example.com/",
+		"desc": "Build and deployment pipelines"
+	},
+	{
+		"name": "Database Admin",
+		"url": "https://db.example.com/",
+		"desc": "Database management console"
+	},
+	{
+		"name": "Documentation",
+		"url": "https://docs.example.com/",
+		"desc": "Internal docs and runbooks"
+	}
+]

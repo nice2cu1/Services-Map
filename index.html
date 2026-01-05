@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Services Map</title>
+    <script src="./js/vue.global.js"></script>
+    <script src="./js/paper-full.min.js"></script>
+    <script src="./js/ripple-background.js"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #f0f0f0;
+        }
+        #app {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+        #content-overlay {
+            position: absolute;
+            top: 5%;
+            left: 5%;
+            width: 90%;
+            height: 90%;
+            background: rgba(255, 255, 255, 1);
+            color: #0f172a;
+            font-size: 20px;
+            z-index: 2;
+            mix-blend-mode: lighten;
+            pointer-events: auto;
+            display: block;
+            padding: clamp(1rem, 2.5vh, 2rem);
+            box-sizing: border-box;
+            border: 1px solid #ddd;
+            border-radius: 20px;
+            overflow: auto;
+            -ms-overflow-style: none;
+            -webkit-backdrop-filter: blur(10px);
+            backdrop-filter: blur(10px);
+        }
+
+        #content-overlay::-webkit-scrollbar {
+            width: 0;
+            height: 0;
+            display: none;
+        }
+
+        /* ===== 服务地图布局 ===== */
+        .map-header {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 1rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid rgba(15, 23, 42, 0.12);
+        }
+
+        .map-title {
+            margin: 0;
+            font-size: clamp(1.4rem, 2.6vw, 2.2rem);
+            font-weight: 900;
+            letter-spacing: -0.02em;
+            line-height: 1.1;
+        }
+
+        .map-subtitle {
+            margin-top: 0.4rem;
+            margin-bottom: 0;
+            color: rgba(15, 23, 42, 0.86);
+            font-size: 0.95rem;
+            font-weight: 600;
+        }
+
+        .map-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 1rem;
+            padding-top: 1rem;
+        }
+
+        .svc-card {
+            border: 1px solid rgba(15, 23, 42, 0.14);
+            border-radius: 16px;
+            padding: 1rem;
+            background: rgba(255, 255, 255, 0.55);
+            cursor: pointer;
+            transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+        }
+
+        .svc-card:hover {
+            transform: translateY(-2px);
+            border-color: rgba(14, 165, 233, 0.45);
+            background: rgba(255, 255, 255, 0.72);
+        }
+
+        .svc-top {
+            display: flex;
+            gap: 0.75rem;
+            align-items: center;
+            margin-bottom: 0.6rem;
+        }
+
+        .svc-name {
+            margin: 0;
+            font-size: 1.05rem;
+            font-weight: 900;
+            line-height: 1.2;
+        }
+
+        .svc-desc {
+            margin: 0.5rem 0 0.75rem;
+            color: rgba(15, 23, 42, 0.9);
+            font-weight: 600;
+            line-height: 1.4;
+            min-height: 2.8em;
+        }
+
+        .svc-url {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+            font-size: 0.95rem;
+            /* color: rgba(2, 132, 199, 1); */
+            word-break: break-all;
+        }
+
+        .svc-host {
+            margin-top: 0.5rem;
+            font-size: 0.85rem;
+            color: rgba(15, 23, 42, 0.82);
+            font-weight: 700;
+        }
+
+        .map-empty {
+            padding: 2rem 0;
+            color: rgba(15, 23, 42, 0.86);
+            font-weight: 700;
+        }
+        
+    </style>
+</head>
+<body>
+    <div id="app">
+        <canvas id="bg-canvas"></canvas>
+        <div id="content-overlay">
+            <div id="service-map">
+                <div class="map-header">
+                    <div>
+                        <h1 class="map-title">SERVICES-MAP</h1>
+                        <p class="map-subtitle">{{ services.length }} Services</p>
+                    </div>
+                </div>
+
+                <div class="map-grid" v-if="filteredServices.length">
+                    <div class="svc-card" v-for="svc in filteredServices" :key="svc.url" @click="openService(svc.url)">
+                        <div class="svc-top">
+                            <h3 class="svc-name">{{ svc.name || '(未命名服务)' }}</h3>
+                        </div>
+                        <div class="svc-desc">{{ svc.desc || '（无描述）' }}</div>
+                        <div class="svc-url">{{ svc.url }}</div>
+                        <div class="svc-host">{{ getHost(svc.url) }}</div>
+                    </div>
+                </div>
+                <div class="map-empty" v-else>
+                    没有匹配的服务。
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        (function () {
+            var canvas = document.getElementById('bg-canvas');
+            if (!canvas) return;
+
+            if (!window.RippleBackground || !window.RippleBackground.create) {
+                console.error('RippleBackground 未加载：请确认已引入 ./js/ripple-background.js');
+                return;
+            }
+
+            // 防止热刷新/重复执行导致多重监听
+            if (window.__rippleBg && window.__rippleBg.destroy) {
+                window.__rippleBg.destroy();
+            }
+
+            // 想更慢（圆心更有延迟） -> 降低 centerEasing
+            // 想外圈更重、拖尾更长 -> 增大 outerLagDecay
+            window.__rippleBg = window.RippleBackground.create(canvas, {
+                animationDuration: 4000,
+                targetRadius: 200,
+                initialCycle: 2.5,
+                speedScale: 2.55,
+                centerEasing: 0.14,
+                outerLagDecay: 0.006,
+                mouseEasing: 0.2
+            });
+        })();
+
+        (function () {
+            if (!window.Vue || !window.Vue.createApp) {
+                console.error('Vue 未加载：请确认已引入 ./js/vue.global.js');
+                return;
+            }
+
+            const { createApp } = window.Vue;
+
+            createApp({
+                data() {
+                    return {
+                        services: []
+                    };
+                },
+                computed: {
+                    filteredServices() {
+                        return this.services;
+                    }
+                },
+                methods: {
+                    async loadServices() {
+                        try {
+                            const res = await fetch('./services.json', { cache: 'no-store' });
+                            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                            const data = await res.json();
+                            this.services = Array.isArray(data) ? data : [];
+                        } catch (e) {
+                            console.error('加载 services.json 失败：', e);
+                            this.services = [];
+                        }
+                    },
+                    getHost(url) {
+                        try {
+                            if (!url) return '';
+                            return new URL(url).host;
+                        } catch (_) {
+                            return '';
+                        }
+                    },
+                    openService(url) {
+                        if (!url) return;
+                        window.open(url, '_blank', 'noopener');
+                    }
+                },
+                mounted() {
+                    this.loadServices();
+                }
+            }).mount('#service-map');
+        })();
+    </script>
+</body>
+</html>
